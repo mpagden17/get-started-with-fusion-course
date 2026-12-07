@@ -1,0 +1,35 @@
+name: Deploy release to prod
+on:
+  release:
+    types: [released]   # NOT "published" - that also fires for pre-releases
+env:
+  DBT_HOST: tk626.us1.dbt.com
+  DBT_ACCOUNT_ID: "51798"
+  DBT_PROJECT_ID: "540375"
+  PROD_ENV_ID: "458988"
+  CD_JOB_ID: "1180199"
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: prod
+    steps:
+      - name: Point prod at the release tag
+        env:
+          DBT_TOKEN: ${{ secrets.DBT_CLOUD_SERVICE_TOKEN }}
+        run: |
+          set -euo pipefail
+          BASE="https://${DBT_HOST}/api/v3/accounts/${DBT_ACCOUNT_ID}/projects/${DBT_PROJECT_ID}/environments/${PROD_ENV_ID}/"
+          curl -sf -H "Authorization: Token ${DBT_TOKEN}" "$BASE" -o env.json
+          jq --arg tag "${{ github.event.release.tag_name }}" \
+            '.data | .use_custom_branch = true | .custom_branch = $tag' env.json > env_update.json
+          curl -sf -X POST -H "Authorization: Token ${DBT_TOKEN}" \
+            -H "Content-Type: application/json" "$BASE" -d @env_update.json
+      - name: Trigger CD job
+        env:
+          DBT_TOKEN: ${{ secrets.DBT_CLOUD_SERVICE_TOKEN }}
+        run: |
+          RESP=$(curl -sf -X POST -H "Authorization: Token ${DBT_TOKEN}" \
+            -H "Content-Type: application/json" \
+            "https://${DBT_HOST}/api/v2/accounts/${DBT_ACCOUNT_ID}/jobs/${CD_JOB_ID}/run/" \
+            -d "{\"cause\": \"Release ${{ github.event.release.tag_name }}\"}")
+          echo "### Deployed ${{ github.event.release.tag_name }} - run $(echo "$RESP" | jq -r '.data.id')" >> "$GITHUB_STEP_SUMMARY"
