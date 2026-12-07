@@ -18,7 +18,8 @@ renamed as (
 
         ---------- text
         name as customer_name,
-        'test' as testing_column
+        'test' as testing_column,
+        'new_column' as new_column
 
     from source
 
