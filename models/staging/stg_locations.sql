@@ -21,10 +21,8 @@ renamed as (
         tax_rate,
 
         ---------- timestamps
-        cast(opened_at as date) as opened_date,
-
-        'test' as testing_column
-
+        cast(opened_at as date) as opened_date
+        
     from source
 
 )
